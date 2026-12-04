@@ -1,0 +1,44 @@
+﻿services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: sentra-db
+    environment:
+      POSTGRES_DB: sentra
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sentra_local_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - sentra_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sentra"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: sentra-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    pid: "host"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sentra
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-sentra_local_pass}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: sentra-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  sentra_pgdata:
